@@ -1,5 +1,7 @@
-# 2048
+# Oyun Kutusu v0.2.0
 
-`Oyun_Kutusu.html` dosyasını bir tarayıcıda aç. Ok tuşlarını veya ekrandaki yön düğmelerini kullan. Aynı sayıları birleştirerek 2048’e ulaşmayı dene.
+2048, yılan ve XOX dahil 12 oyun tek ekranda toplandı.
 
-Bu sürüm, çalışma alanında korunan bağımsız 2048 dosyasından arşivlendi.
+Oynamak için `Oyun_Kutusu.html` dosyasını bir tarayıcıda aç.
+
+Bu sürüm, dönemin özellikleri kullanılarak sonradan yeniden oluşturuldu.
