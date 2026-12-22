@@ -1,6 +1,6 @@
-# Oyun Kutusu v0.3.0
+# Oyun Kutusu v0.4.0
 
-18 oyun, açık ve koyu tema, seçili oyunlarda aynı cihazda çok oyunculu mod.
+21 Kart ve Top Yolu ile 20 oyun, oyun hedeflerinden kazanılan jetonlar ve görünüm mağazası.
 
 Oynamak için `Oyun_Kutusu.html` dosyasını bir tarayıcıda aç.
 

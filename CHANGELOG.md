@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v0.4.0 — Jetonlar ve görünümler
+
+- 21 Kart ve Top Yolu ile 20 oyun, oyun hedeflerinden kazanılan jetonlar ve görünüm mağazası.
+- Dönemin özellikleriyle yeniden oluşturuldu.
+
 ## v0.3.0 — Birlikte oyna
 
 - 18 oyun, açık ve koyu tema, seçili oyunlarda aynı cihazda çok oyunculu mod.
