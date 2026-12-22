@@ -7,5 +7,5 @@ html = html.replace('<link rel="stylesheet" href="style.css">', "<style>\n" + cs
 for name in ("theme.js", "cover-art.js", "arcade-games.js", "puzzle-games.js", "extra-games.js", "more-puzzles.js", "more-arcade.js", "multiplayer.js", "card-and-physics.js", "rewards.js", "platform.js"):
     code = (root / name).read_text().replace("</script", "<\\/script")
     html = html.replace('<script src="' + name + '"></script>', "<script>\n" + code + "\n</script>")
-(root / "Oyun_Kutusu.html").write_text(html)
-print("Oyun_Kutusu.html hazır.")
+(root / "Arcadia.html").write_text(html)
+print("Arcadia.html hazır.")

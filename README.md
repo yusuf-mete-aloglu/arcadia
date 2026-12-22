@@ -1,10 +1,10 @@
-# Oyun Kutusu
+# Arcadia
 
 2048, yılan, refleks oyunları ve bulmacalar dahil 20 oyun içeren Türkçe bir tarayıcı platformu.
 
 ## Oyna
 
-`Oyun_Kutusu.html` dosyasını indir ve tarayıcıda aç. Tek dosyalık sürüm çevrimdışı çalışır. Kaynak dosyalarla oynamak için `index.html` dosyasını aç.
+`Arcadia.html` dosyasını indir ve tarayıcıda aç. Tek dosyalık sürüm çevrimdışı çalışır. Kaynak dosyalarla oynamak için `index.html` dosyasını aç.
 
 - 2048, Hafıza Kartları, XOX ve Neon Raket oyunlarında aynı cihazda birlikte oynayabilirsin.
 - Görünümü açık ya da koyu seçebilir veya cihaz ayarına bırakabilirsin.

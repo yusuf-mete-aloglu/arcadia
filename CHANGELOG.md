@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v0.6.0 — Arcadia
+
+- Platformun adı Arcadia olarak değiştirildi.
+
+
 ## v0.5.0 — Yeni arayüz
 
 - Oyunlara sol menüden, kategorilerden ve arama kutusundan ulaşılabiliyor.
