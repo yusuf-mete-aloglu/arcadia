@@ -182,7 +182,8 @@ dialog::backdrop{background:#10131db3;backdrop-filter:blur(3px)}
 #modes,#shop {display:flex;gap:8px;flex-wrap:wrap}
 
 </style></head>
-<body><main class="legacy"><header><h1>Oyun Kutusu</h1></header>
+<body><main class="legacy"><header><h1>Oyun Kutusu</h1><label>Renk <select id="themeSelect"><option value="system">Cihaza göre</option>
+<option value="light">Açık</option><option value="dark">Koyu</option></select></label></header>
 <section><h2>Oyunlar</h2><div id="games" class="legacy-grid"></div></section>
 </main><dialog id="game" class="legacy-dialog" aria-labelledby="gameName"><header><h2 id="gameName"></h2>
 <form method="dialog"><button>Kapat</button></form></header>
@@ -1081,7 +1082,1098 @@ window.ExtraGames=[
 
 </script>
 <script>
-const legacyGames = [...window.ExtraGames, ...window.ArcadeGames, ...window.PuzzleGames];
+(() => {
+  'use strict';
+
+  const css = `
+    .more-puzzle {
+      color-scheme: dark;
+      color: #f5f4ff;
+      background: #1d1c31;
+      border: 1px solid #403a5e;
+      border-radius: 16px;
+      display: grid;
+      gap: 14px;
+      margin-inline: auto;
+      max-width: 440px;
+      padding: clamp(14px, 4vw, 24px);
+      text-align: center;
+    }
+    .more-puzzle p { margin: 0; }
+    .more-puzzle button {
+      background: #30284d;
+      border: 1px solid #615481;
+      border-radius: 8px;
+      color: #f5f4ff;
+      font-weight: 750;
+      min-height: 42px;
+      min-width: 0;
+      padding: 7px;
+    }
+    .more-puzzle button:disabled { cursor: default; }
+    .more-puzzle button:enabled:hover { border-color: #d9caff; }
+    .more-puzzle button:focus-visible { outline: 2px solid #e1b8ff; outline-offset: 2px; }
+    .more-puzzle .mp-status { color: #dad1f3; min-height: 2.5em; font-weight: 650; }
+    .more-puzzle .mp-grid { display: grid; gap: 5px; grid-template-columns: repeat(var(--mp-cols), minmax(0, 1fr)); }
+    .more-puzzle .mp-grid button { aspect-ratio: 1; min-height: 0; font-size: clamp(1rem, 5vw, 1.6rem); }
+    .more-puzzle .mp-sudoku button:nth-child(4n + 2) { margin-right: 4px; }
+    .more-puzzle .mp-sudoku button:nth-child(n + 5):nth-child(-n + 8) { margin-bottom: 4px; }
+    .more-puzzle .mp-sudoku button[data-given] { background: #252438; color: #ccc1e8; border-color: #4c4565; }
+    .more-puzzle .mp-sudoku button[data-conflict] { background: #7c3757; color: white; }
+    .more-puzzle .mp-sudoku button[aria-pressed="true"] { outline: 2px solid #83e8f0; outline-offset: -3px; }
+    .more-puzzle .mp-numbers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    .more-puzzle .mp-numbers button { padding-inline: 2px; }
+    .more-puzzle .mp-letters { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+    .more-puzzle .mp-letters button { min-width: 31px; background: #473878; font-size: 1.1rem; }
+    .more-puzzle .mp-letters button:disabled { opacity: .35; }
+    .more-puzzle .mp-answer { border: 1px dashed #a288e0; border-radius: 8px; min-height: 42px; padding: 8px; color: #f2d9ff; font-size: 1.15rem; letter-spacing: .2em; }
+    .more-puzzle .mp-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+    .more-puzzle .mp-actions button { padding-inline: 12px; }
+    .more-puzzle .mp-lights button { padding: 0; background: #29273e; color: #827c98; }
+    .more-puzzle .mp-lights button[aria-pressed="true"] { background: #f4d67d; border-color: #ffecac; color: #4b301a; box-shadow: inset 0 0 14px #fff5bf; }
+  `;
+
+  function element(tag, className, label) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (label) node.textContent = label;
+    return node;
+  }
+
+  function button(label, handler) {
+    const node = element('button', '', label);
+    node.type = 'button';
+    node.addEventListener('click', handler);
+    return node;
+  }
+
+  function setup(container, initialMessage) {
+    const root = element('section', 'more-puzzle');
+    const style = element('style', '', css);
+    const status = element('p', 'mp-status', initialMessage);
+    status.setAttribute('role', 'status');
+    root.append(style, status);
+    container.append(root);
+    return { root, status, cleanup: () => root.remove() };
+  }
+
+  function makeGrid(className, columns) {
+    const grid = element('div', 'mp-grid ' + className);
+    grid.style.setProperty('--mp-cols', columns);
+    return grid;
+  }
+
+  function shuffled(items) {
+    const result = [...items];
+    for (let index = result.length - 1; index > 0; index--) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      [result[index], result[swap]] = [result[swap], result[index]];
+    }
+    return result;
+  }
+
+  const sudokuTemplates = [
+    [1,0,0,4, 0,4,1,0, 2,0,0,3, 0,3,2,0],
+    [0,2,0,4, 0,4,1,0, 2,0,4,0, 0,3,0,1],
+    [1,0,3,0, 0,4,0,2, 2,0,4,0, 0,3,0,1]
+  ];
+  const sudokuUnits = [
+    [0,1,2,3], [4,5,6,7], [8,9,10,11], [12,13,14,15],
+    [0,4,8,12], [1,5,9,13], [2,6,10,14], [3,7,11,15],
+    [0,1,4,5], [2,3,6,7], [8,9,12,13], [10,11,14,15]
+  ];
+
+  function sudoku(container, api) {
+    const { root, status, cleanup } = setup(container, 'Boş bir kare seç ve 1–4 arasında bir sayı gir.');
+    const grid = makeGrid('mp-sudoku', 4);
+    const numbers = element('div', 'mp-numbers');
+    const digits = shuffled([1, 2, 3, 4]);
+    const template = sudokuTemplates[Math.floor(Math.random() * sudokuTemplates.length)];
+    const given = template.map(value => value ? digits[value - 1] : 0);
+    const values = [...given];
+    let selected = -1;
+    let moves = 0;
+    let finished = false;
+
+    const tiles = values.map((value, index) => {
+      const tile = button('', () => {
+        if (finished) return;
+        selected = index;
+        render();
+      });
+      if (value) tile.dataset.given = '';
+      grid.append(tile);
+      return tile;
+    });
+
+    [1, 2, 3, 4, 0].forEach(value => {
+      numbers.append(button(value ? String(value) : 'Sil', () => enter(value)));
+    });
+    root.addEventListener('keydown', event => {
+      if (/^[1-4]$/.test(event.key)) {
+        event.preventDefault();
+        enter(Number(event.key));
+      } else if (event.key === 'Backspace' || event.key === 'Delete') {
+        event.preventDefault();
+        enter(0);
+      }
+    });
+
+    function enter(value) {
+      if (selected < 0 || finished || values[selected] === value) return;
+      values[selected] = value;
+      moves++;
+      render();
+    }
+
+    function render() {
+      const conflicts = new Set();
+      for (const unit of sudokuUnits) {
+        for (const index of unit) {
+          if (values[index] && unit.some(other => other !== index && values[index] === values[other])) conflicts.add(index);
+        }
+      }
+      finished = values.every(Boolean) && !conflicts.size;
+      tiles.forEach((tile, index) => {
+        tile.textContent = values[index] || '';
+        tile.disabled = Boolean(given[index]) || finished;
+        tile.setAttribute('aria-pressed', String(index === selected));
+        const description = values[index] ? String(values[index]) : 'Boş';
+        tile.setAttribute('aria-label', (Math.floor(index / 4) + 1) + '. satır, ' + (index % 4 + 1) + '. sütun. ' + description);
+        if (conflicts.has(index)) tile.dataset.conflict = '';
+        else delete tile.dataset.conflict;
+      });
+      for (const digit of numbers.children) digit.disabled = selected < 0 || finished;
+      if (finished) {
+        status.textContent = 'Çözdün! ' + moves + ' hamle.';
+        api.score(Math.max(1, 100 - moves));
+        api.win?.();
+      } else if (conflicts.size) status.textContent = 'İşaretli karelerde aynı sayı tekrar ediyor.';
+      else status.textContent = 'Her satır, sütun ve 2×2 bölge 1–4 sayılarını içermeli.';
+    }
+
+    root.append(grid, numbers);
+    render();
+    return cleanup;
+  }
+
+  const wordBank = [
+    ['KİRAZ', 'Kırmızı, saplı bir meyve'],
+    ['PUSULA', 'Yön bulmaya yarar'],
+    ['ZEYTİN', 'Kahvaltıda da yenir, yağı da kullanılır'],
+    ['KÖPRÜ', 'Bir engelin üzerinden geçiş sağlar'],
+    ['YILDIZ', 'Gece gökyüzünde parlar'],
+    ['ŞİMŞEK', 'Gök gürültüsünden önce görülür'],
+    ['GÖLGE', 'Işık kesildiğinde oluşur'],
+    ['PENGUEN', 'Uçamayan bir deniz kuşu'],
+    ['ÇİLEK', 'Kırmızı, çekirdekleri dışta bir meyve'],
+    ['ORMAN', 'Çok sayıda ağacın bulunduğu yer']
+  ];
+
+  function wordScramble(container, api) {
+    const { root, status, cleanup } = setup(container, '');
+    const letters = element('div', 'mp-letters');
+    const answer = element('div', 'mp-answer', '—');
+    const actions = element('div', 'mp-actions');
+    const words = shuffled(wordBank);
+    let round = 0;
+    let score = 0;
+    let wrong = 0;
+    let picked = [];
+    let letterButtons = [];
+    let complete = false;
+
+    const remove = button('Son harfi sil', () => {
+      const last = picked.pop();
+      if (last !== undefined) letterButtons[last].disabled = false;
+      renderAnswer();
+    });
+    const check = button('Kontrol et', () => {
+      if (currentAnswer() !== words[round][0]) {
+        wrong++;
+        status.textContent = 'Tekrar dene. ' + words[round][1] + '.';
+        picked.forEach(index => { letterButtons[index].disabled = false; });
+        picked = [];
+        renderAnswer();
+        letterButtons[0].focus();
+        return;
+      }
+      complete = true;
+      score += Math.max(1, 10 - wrong);
+      api.score(score);
+      status.textContent = 'Doğru! ' + words[round][0];
+      next.hidden = round === words.length - 1;
+      if (next.hidden) {
+        status.textContent += '. Tüm kelimeleri buldun!';
+        api.win?.();
+      }
+      renderAnswer();
+      if (!next.hidden) next.focus();
+    });
+    const next = button('Sonraki kelime', () => {
+      round++;
+      loadWord();
+      letterButtons[0].focus();
+    });
+
+    function currentAnswer() {
+      return picked.map(index => letterButtons[index].textContent).join('');
+    }
+
+    function renderAnswer() {
+      answer.textContent = currentAnswer() || '—';
+      remove.disabled = complete || picked.length === 0;
+      check.disabled = complete || picked.length !== letterButtons.length;
+    }
+
+    function loadWord() {
+      const [word, hint] = words[round];
+      const mixed = shuffled([...word]);
+      if (mixed.join('') === word) mixed.push(mixed.shift());
+      status.textContent = hint + '.';
+      picked = [];
+      wrong = 0;
+      complete = false;
+      letterButtons = mixed.map((letter, index) => button(letter, () => {
+        picked.push(index);
+        letterButtons[index].disabled = true;
+        renderAnswer();
+        const available = letterButtons.find(tile => !tile.disabled);
+        (available || check).focus();
+      }));
+      letters.replaceChildren(...letterButtons);
+      next.hidden = true;
+      renderAnswer();
+    }
+
+    actions.append(remove, check, next);
+    root.append(answer, letters, actions);
+    loadWord();
+    return cleanup;
+  }
+
+  const lightColumns = 4;
+  const lightCount = lightColumns * lightColumns;
+  function flipLight(values, index) {
+    const row = Math.floor(index / lightColumns);
+    const column = index % lightColumns;
+    const adjacent = [[row, column], [row - 1, column], [row + 1, column], [row, column - 1], [row, column + 1]];
+    for (const [y, x] of adjacent) {
+      if (y >= 0 && y < lightColumns && x >= 0 && x < lightColumns) {
+        const position = y * lightColumns + x;
+        values[position] = !values[position];
+      }
+    }
+  }
+
+  function lights(container, api) {
+    const { root, status, cleanup } = setup(container, '');
+    const grid = makeGrid('mp-lights', lightColumns);
+    const board = Array(lightCount).fill(false);
+    const startingMoves = shuffled([...board.keys()]).slice(0, 5);
+    startingMoves.forEach(index => flipLight(board, index));
+    if (!board.some(Boolean)) flipLight(board, 0);
+    let moves = 0;
+    const tiles = board.map((_, index) => {
+      const tile = button('', () => {
+        moves++;
+        flipLight(board, index);
+        render();
+      });
+      grid.append(tile);
+      return tile;
+    });
+
+    function render() {
+      const lit = board.filter(Boolean).length;
+      tiles.forEach((tile, index) => {
+        const state = board[index] ? 'Açık' : 'Kapalı';
+        tile.setAttribute('aria-label', (Math.floor(index / lightColumns) + 1) + '. satır, ' + (index % lightColumns + 1) + '. sütun. ' + state);
+        tile.setAttribute('aria-pressed', String(board[index]));
+        tile.textContent = board[index] ? '✦' : '·';
+        tile.disabled = lit === 0;
+      });
+      if (lit) status.textContent = lit + ' ışık açık · ' + moves + ' hamle';
+      else {
+        status.textContent = 'Tüm ışıkları söndürdün! ' + moves + ' hamle.';
+        api.score(Math.max(1, 100 - moves));
+        api.win?.();
+      }
+    }
+
+    root.append(grid);
+    render();
+    return cleanup;
+  }
+
+  window.MorePuzzles = [
+    { id: 'mini-sudoku', name: 'Mini Sudoku', description: '1–4 sayılarını 4×4 tabloya yerleştir.', icon: '▦', category: 'Bulmaca', controls: 'Bir kareye dokun, alttan bir sayı seç. Her satırda, sütunda ve bölgede sayılar birer kez görünür.', mount: sudoku },
+    { id: 'word-scramble', name: 'Kelime Karıştırmaca', description: 'İpucunu kullan, karışık harflerden kelimeyi bul.', icon: 'Aa', category: 'Zihin', controls: 'Harfleri sırayla seç ve cevabını kontrol et.', mount: wordScramble },
+    { id: 'lights-out', name: 'Işıkları Söndür', description: 'Bir hamleyle komşu ışıkları da değiştir.', icon: '✦', category: 'Bulmaca', controls: 'Bir kareye dokununca kendisi ve yanındaki dört kare değişir. Bütün ışıkları söndür.', mount: lights }
+  ];
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const makeElement = (tag, className = '', text = '') => {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  };
+
+  const css = `
+    .more-arcade{background:#12162b;color:#f3f5ff;border-radius:16px;padding:12px;text-align:center}
+    .more-arcade button{font:inherit;font-weight:750;touch-action:manipulation}
+    .more-arcade .start,.more-arcade .direction{border-radius:9px;background:#aeb7ff;color:#25234b;padding:9px 16px}
+    .more-arcade .status{min-height:1.5em;margin:9px 0;color:#e0deff;font-size:.9rem}
+    .more-arcade .field{position:relative;overflow:hidden;max-width:440px;margin:auto;border-radius:12px;background:#202640}
+    .more-arcade .holes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:330px;padding:8px}
+    .more-arcade .hole{aspect-ratio:1.45;border-radius:12px;background:#352545;color:#fff;font-size:clamp(19px,6vw,36px);min-width:0}
+    .more-arcade .hole.active{background:#a35947}
+    .more-arcade .balloons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:330px;padding:8px}
+    .more-arcade .balloon{aspect-ratio:1.4;border-radius:12px;background:#293357;font-size:clamp(25px,7vw,39px);color:#eaf0ff;min-width:0}
+    .more-arcade .balloon[data-kind="safe"]{background:#185646}.more-arcade .balloon[data-kind="bad"]{background:#72304d}
+    .more-arcade canvas{display:block;width:100%;height:auto;touch-action:none}
+    .more-arcade .pad{display:flex;justify-content:center;align-items:center;gap:8px;margin:9px 0}
+  `;
+  if (!document.getElementById('more-arcade-styles')) {
+    const stylesheet = makeElement('style', '', css);
+    stylesheet.id = 'more-arcade-styles';
+    document.head.append(stylesheet);
+  }
+
+  function setup(container, className, label) {
+    const root = makeElement('section', 'more-arcade');
+    const field = makeElement('div', 'field ' + className);
+    field.setAttribute('aria-label', label);
+    const status = makeElement('p', 'status', 'Başlamak için düğmeye bas.');
+    status.setAttribute('role', 'status');
+    const start = makeElement('button', 'start', 'Başla');
+    start.type = 'button';
+    root.append(field, status, start);
+    container.append(root);
+    return { root, field, status, start };
+  }
+
+  function mountMole(container, api) {
+    const { root, field, status, start } = setup(container, 'holes', 'Dokuz köstebek yuvası');
+    const holes = [];
+    let active = -1;
+    let score = 0;
+    let running = false;
+    let endsAt = 0;
+    let turnTimer;
+    let clockTimer;
+    const clear = () => { clearTimeout(turnTimer); clearInterval(clockTimer); };
+    function mark(index) {
+      if (active >= 0) {
+        holes[active].classList.remove('active');
+        holes[active].textContent = '◌';
+        holes[active].setAttribute('aria-label', 'Boş yuva ' + (active + 1));
+      }
+      active = index;
+      if (active >= 0) {
+        holes[active].classList.add('active');
+        holes[active].textContent = '🐹';
+        holes[active].setAttribute('aria-label', 'Köstebek ' + (active + 1));
+      }
+    }
+    function next() {
+      if (!running) return;
+      const choices = holes.map((_, index) => index).filter(index => index !== active);
+      mark(choices[Math.floor(Math.random() * choices.length)]);
+      turnTimer = setTimeout(next, Math.max(420, 920 - score * 30));
+    }
+    holes.push(...Array.from({ length: 9 }, (_, index) => {
+      const hole = makeElement('button', 'hole', '◌');
+      hole.type = 'button';
+      hole.setAttribute('aria-label', 'Boş yuva ' + (index + 1));
+      hole.onclick = () => {
+        if (!running || active !== index || performance.now() >= endsAt) return;
+        api.score(++score);
+        mark(-1);
+        clearTimeout(turnTimer);
+        turnTimer = setTimeout(next, 135);
+      };
+      return hole;
+    }));
+    field.append(...holes);
+    function tick() {
+      const remaining = Math.max(0, Math.ceil((endsAt - performance.now()) / 1000));
+      status.textContent = remaining + ' sn kaldı · ' + score + ' köstebek';
+      if (remaining > 0) return;
+      clear();
+      running = false;
+      mark(-1);
+      status.textContent = 'Süre doldu. ' + score + ' köstebek yakaladın.';
+      if (score >= 12) api.win?.();
+      start.textContent = 'Tekrar oyna';
+      start.hidden = false;
+    }
+    start.onclick = () => {
+      running = true;
+      score = 0;
+      api.score(0);
+      endsAt = performance.now() + 20000;
+      start.hidden = true;
+      tick();
+      next();
+      clockTimer = setInterval(tick, 100);
+    };
+    return () => { clear(); root.remove(); };
+  }
+
+  function mountBalloons(container, api) {
+    const { root, field, status, start } = setup(container, 'balloons', 'Balonlar');
+    const buttons = [];
+    let running = false;
+    let score = 0;
+    let round = 0;
+    let target = -1;
+    let penalty = -1;
+    let timer;
+    let nextTimer;
+
+    function draw() {
+      buttons.forEach((button, index) => {
+        button.dataset.kind = index === target ? 'safe' : index === penalty ? 'bad' : 'empty';
+        button.textContent = index === target ? '🎈' : index === penalty ? '✨' : '·';
+        button.setAttribute('aria-label', (index === target ? 'Balon' : index === penalty ? 'Tuzak' : 'Boş') + ' ' + (index + 1));
+      });
+    }
+    function advance() {
+      if (!running) return;
+      if (round === 15) {
+        running = false;
+        status.textContent = 'Tur bitti. ' + score + ' puan topladın.';
+        if (score >= 18) api.win?.();
+        start.textContent = 'Tekrar oyna';
+        start.hidden = false;
+        return;
+      }
+      round++;
+      target = Math.floor(Math.random() * buttons.length);
+      penalty = (target + 1 + Math.floor(Math.random() * (buttons.length - 1))) % buttons.length;
+      status.textContent = round + ' / 15 · Balonu patlat';
+      draw();
+      timer = setTimeout(() => resolve('Süre doldu.'), Math.max(520, 1320 - round * 48));
+    }
+    function resolve(message) {
+      clearTimeout(timer);
+      target = -1;
+      penalty = -1;
+      status.textContent = message;
+      draw();
+      nextTimer = setTimeout(advance, 270);
+    }
+    buttons.push(...Array.from({ length: 6 }, (_, index) => {
+      const button = makeElement('button', 'balloon');
+      button.type = 'button';
+      button.onclick = () => {
+        if (!running) return;
+        if (index === target) {
+          score += 2;
+          api.score(score);
+          resolve('+2 puan');
+        } else if (index === penalty) {
+          score = Math.max(0, score - 1);
+          api.score(score);
+          resolve('Tuzağa bastın.');
+        }
+      };
+      return button;
+    }));
+    field.append(...buttons);
+    draw();
+    start.onclick = () => {
+      score = 0;
+      round = 0;
+      running = true;
+      api.score(0);
+      start.hidden = true;
+      advance();
+    };
+    return () => { clearTimeout(timer); clearTimeout(nextTimer); root.remove(); };
+  }
+
+  function mountOrbit(container, api) {
+    const { root, field, status, start } = setup(container, '', 'Yörünge oyun alanı');
+    const canvas = makeElement('canvas');
+    const width = canvas.width = 420;
+    const height = canvas.height = 255;
+    const context = canvas.getContext('2d');
+    const playerY = height - 28;
+    const playerRadius = 10;
+    const pad = makeElement('div', 'pad');
+    const left = makeElement('button', 'direction', '◀ Sol');
+    const right = makeElement('button', 'direction', 'Sağ ▶');
+    const abort = new AbortController();
+    const listener = { signal: abort.signal };
+    const keys = new Set();
+    left.type = right.type = 'button';
+    field.append(canvas);
+    pad.append(left, right);
+    root.insertBefore(pad, status);
+    let running = false;
+    let frame;
+    let lastTime = 0;
+    let elapsed = 0;
+    let nextObstacle = 0;
+    let obstacles = [];
+    let playerX = width / 2;
+    let score = 0;
+
+    const move = (x) => {
+      playerX = Math.max(playerRadius, Math.min(width - playerRadius, x));
+    };
+    function draw() {
+      context.fillStyle = '#151a32';
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = '#5c648c';
+      for (let i = 0; i < 30; i++) {
+        context.fillRect((i * 173) % width, (i * 31 + elapsed * 21) % height, 2, 2);
+      }
+      for (const obstacle of obstacles) {
+        context.fillStyle = '#f5939f';
+        context.beginPath();
+        context.arc(obstacle.x, obstacle.y, obstacle.radius, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.fillStyle = '#84f0db';
+      context.beginPath();
+      context.moveTo(playerX, playerY - 14);
+      context.lineTo(playerX + 12, playerY + 11);
+      context.lineTo(playerX, playerY + 6);
+      context.lineTo(playerX - 12, playerY + 11);
+      context.closePath();
+      context.fill();
+    }
+
+    function tick(now) {
+      if (!running) return;
+      const step = lastTime ? Math.min(0.035, (now - lastTime) / 1000) : 0;
+      lastTime = now;
+      elapsed += step;
+      const direction = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
+      move(playerX + step * direction * 235);
+      if (elapsed >= nextObstacle) {
+        const radius = 10 + Math.random() * 11;
+        obstacles.push({ x: radius + Math.random() * (width - 2 * radius), y: -radius, radius });
+        nextObstacle = elapsed + Math.max(0.23, 0.72 - elapsed / 75);
+      }
+      for (const obstacle of obstacles) obstacle.y += (102 + Math.min(elapsed * 5, 180)) * step;
+      obstacles = obstacles.filter(obstacle => obstacle.y - obstacle.radius <= height);
+      const nextScore = Math.floor(elapsed * 10);
+      if (score !== nextScore) {
+        const survived = score < 150 && nextScore >= 150;
+        api.score(score = nextScore);
+        if (survived) {
+          status.textContent = "15 saniyelik hedefi tamamladın!";
+          api.win?.();
+        }
+      }
+      draw();
+      if (obstacles.some(obstacle => Math.hypot(playerX - obstacle.x, playerY - obstacle.y) < playerRadius + obstacle.radius)) {
+        running = false;
+        keys.clear();
+        status.textContent = 'Meteor gemiye çarptı. ' + score + ' puan topladın.';
+        start.textContent = 'Tekrar oyna';
+        start.hidden = false;
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    }
+    const handleKey = (event, down) => {
+      if (!running || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      if (down) keys.add(event.key);
+      else keys.delete(event.key);
+    };
+    document.addEventListener('keydown', event => handleKey(event, true), listener);
+    document.addEventListener('keyup', event => handleKey(event, false), listener);
+    window.addEventListener('blur', () => keys.clear(), listener);
+    function pointerMove(event) {
+      if (!running || (event.type === 'pointermove' && !event.buttons)) return;
+      const bounds = canvas.getBoundingClientRect();
+      move((event.clientX - bounds.left) * width / bounds.width);
+    }
+    canvas.addEventListener('pointerdown', event => {
+      canvas.setPointerCapture(event.pointerId);
+      pointerMove(event);
+    }, listener);
+    canvas.addEventListener('pointermove', pointerMove, listener);
+    [[left, 'ArrowLeft', -1], [right, 'ArrowRight', 1]].forEach(([button, key, direction]) => {
+      button.addEventListener('pointerdown', event => {
+        if (!running) return;
+        button.setPointerCapture(event.pointerId);
+        move(playerX + direction * 18);
+        keys.add(key);
+      }, listener);
+      button.addEventListener('lostpointercapture', () => keys.delete(key), listener);
+      button.onclick = event => {
+        if (running && event.detail === 0) move(playerX + direction * 30);
+      };
+    });
+    start.onclick = () => {
+      score = elapsed = lastTime = nextObstacle = 0;
+      obstacles = [];
+      playerX = width / 2;
+      keys.clear();
+      api.score(0);
+      status.textContent = 'Meteorların arasından geç.';
+      start.hidden = true;
+      running = true;
+      canvas.focus();
+      frame = requestAnimationFrame(tick);
+    };
+    canvas.tabIndex = 0;
+    draw();
+    return () => { abort.abort(); cancelAnimationFrame(frame); root.remove(); };
+  }
+
+  window.MoreArcade = [
+    { id:'orbit', name:'Yörünge', description:'Gemiyi yönlendir, meteorlara çarpmadan ilerle.', icon:'🚀', category:'Atari', controls:'Sol ve sağ ok tuşlarını veya yön düğmelerini kullan. Oyun alanında parmağını sürükleyebilirsin. Hedefin 15 saniye dayanmak.', mount:mountOrbit },
+    { id:'mole', name:'Köstebek Avı', description:'20 saniyede olabildiğince çok köstebek yakala.', icon:'🐹', category:'Refleks', controls:'Köstebek belirdiğinde yuvasına dokun. Hedefin 20 saniyede 12 köstebek.', mount:mountMole },
+    { id:'balloons', name:'Balon Patlat', description:'Balonları yakala ve tuzaklardan kaçın.', icon:'🎈', category:'Refleks', controls:'Balon +2 puan, yıldızlı tuzak −1 puan. Hedefin 15 turda 18 puan.', mount:mountBalloons },
+  ];
+})();
+
+</script>
+<script>
+(() => {
+  const key = 'oyun-kutusu-theme';
+  const device = window.matchMedia('(prefers-color-scheme: dark)');
+  let preference = 'system';
+  try {
+    const saved = localStorage.getItem(key);
+    if (['system', 'light', 'dark'].includes(saved)) preference = saved;
+  } catch {}
+  function apply() {
+    const theme = preference === 'system' ? (device.matches ? 'dark' : 'light') : preference;
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === 'dark' ? '#15171c' : '#f5f6f8';
+    const icon = document.getElementById('themeIcon');
+    if (icon) icon.textContent = theme === 'dark' ? '☾' : '☀';
+  }
+  apply();
+  device.addEventListener('change', () => { if (preference === 'system') apply(); });
+  document.addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('themeSelect');
+    select.value = preference;
+    select.addEventListener('change', () => {
+      preference = select.value;
+      try { localStorage.setItem(key, preference); } catch {}
+      apply();
+    });
+  });
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const create = (tag, className = '', text = '') => {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  };
+  const button = (label, handler) => {
+    const node = create('button', 'local-button', label);
+    node.type = 'button';
+    node.addEventListener('click', handler);
+    return node;
+  };
+  const names = ['1. oyuncu', '2. oyuncu', '3. oyuncu', '4. oyuncu'];
+  const styles = `
+    .local-game{max-width:490px;margin:auto;color:var(--ink,#202138);text-align:center}
+    .local-game .local-status{margin:0 0 12px;font-weight:750;min-height:24px}
+    .local-game .local-scores{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+    .local-game .local-score{background:var(--accent-soft,#eee9ff);border:1px solid var(--line,#cfc4eb);border-radius:9px;padding:6px 9px;font-size:.86rem}
+    .local-game .local-score[data-turn]{outline:2px solid var(--accent,#7143c5);outline-offset:1px}
+    .local-game .local-grid{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:6px;width:min(100%,340px);margin:auto}
+    .local-game .local-button{border:1px solid var(--line,#cfc4eb);border-radius:9px;background:var(--accent-soft,#eee9ff);color:inherit;min-height:44px;font-weight:750;padding:6px}
+    .local-game .local-button:disabled{cursor:default}
+    .local-game .local-grid .local-button,.local-game .local-tile{aspect-ratio:1;font-size:clamp(1.1rem,5vw,2.1rem);display:grid;place-items:center}
+    .local-game .local-grid button[data-open]{background:#5d45ac;color:white}
+    .local-game .local-grid button[data-found]{background:#27745f;color:white}
+    .local-game .local-tile{background:var(--accent-soft,#eee9ff);border:1px solid var(--line,#cfc4eb);border-radius:9px;font-weight:850;min-width:0}
+    .local-game .local-tile[data-value]:not([data-value="0"]){background:#dec9ff;color:#321c56}
+    .local-game .local-tile[data-value="4"],.local-game .local-tile[data-value="16"],.local-game .local-tile[data-value="64"]{background:#ffd8a2!important;color:#4d2f0d!important}
+    .local-game .local-arrows{display:flex;justify-content:center;gap:7px;margin-top:12px}
+    .local-game .local-arrows button{min-width:44px}
+    .local-game .local-canvas{width:100%;height:auto;display:block;border-radius:12px;touch-action:none;margin:0 auto 12px}
+    .local-game .local-help{line-height:1.45;font-size:.9rem;margin:8px 0 0;color:var(--muted,#53536b)}
+  `;
+
+  function setup(container, count) {
+    const root = create('section', 'local-game');
+    const sheet = create('style', '', styles);
+    const status = create('p', 'local-status');
+    status.setAttribute('role', 'status');
+    const scores = create('div', 'local-scores');
+    const chips = names.slice(0, count).map(() => create('span', 'local-score'));
+    scores.append(...chips);
+    root.append(sheet, status, scores);
+    container.append(root);
+    return {
+      root, status,
+      scoreboard(values, turn = -1, labels = names) {
+        chips.forEach((chip, index) => {
+          chip.textContent = labels[index] + ' · ' + values[index];
+          chip.toggleAttribute('data-turn', turn === index);
+        });
+      },
+      remove: () => root.remove()
+    };
+  }
+
+  function grid(root, columns, label) {
+    const board = create('div', 'local-grid');
+    board.style.setProperty('--columns', columns);
+    board.setAttribute('aria-label', label);
+    root.append(board);
+    return board;
+  }
+
+  function leadingPlayers(scores) {
+    const best = Math.max(...scores);
+    return names.slice(0, scores.length).filter((_, index) => scores[index] === best);
+  }
+
+  function result(scores) {
+    const winners = leadingPlayers(scores);
+    return winners.length === 1 ? winners[0] + ' kazandı!' : 'Berabere!';
+  }
+
+  function mountXox(container, api, count) {
+    const ui = setup(container, count);
+    const board = grid(ui.root, 3, 'XOX tahtası');
+    const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    const labels = ['1. oyuncu (X)', '2. oyuncu (O)'];
+    const marks = ['X', 'O'];
+    const values = Array(9).fill('');
+    const points = [0, 0];
+    let turn = 0;
+    let done = false;
+    const tiles = values.map((_, index) => button('', () => {
+      if (done || values[index]) return;
+      values[index] = marks[turn];
+      const win = lines.find(line => line.every(cell => values[cell] === marks[turn]));
+      if (win) {
+        points[turn]++;
+        ui.status.textContent = names[turn] + ' kazandı!';
+        done = true;
+        api?.win?.();
+        win.forEach(cell => tiles[cell].setAttribute('data-found', ''));
+      } else if (values.every(Boolean)) {
+        ui.status.textContent = 'Berabere!';
+        done = true;
+      } else {
+        turn = 1 - turn;
+      }
+      render();
+    }));
+    board.append(...tiles);
+    function render() {
+      if (!done) ui.status.textContent = 'Sıra ' + names[turn] + 'da · ' + marks[turn];
+      tiles.forEach((tile, index) => {
+        tile.textContent = values[index];
+        tile.setAttribute('aria-label', (index + 1) + '. kare · ' + (values[index] || 'boş'));
+        tile.disabled = done || !!values[index];
+      });
+      ui.scoreboard(points, done ? -1 : turn, labels);
+    }
+    render();
+    return ui.remove;
+  }
+
+  function mountMemory(container, api, count) {
+    const ui = setup(container, count);
+    const board = grid(ui.root, 4, 'Hafıza kartları');
+    const symbols = ['🍎', '🐢', '⚽', '🚀', '🍉', '⭐', '🎈', '🐱'];
+    const cards = [...symbols, ...symbols];
+    for (let index = cards.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [cards[index], cards[other]] = [cards[other], cards[index]];
+    }
+    const found = new Set();
+    const scores = Array(count).fill(0);
+    let open = [];
+    let turn = 0;
+    let timer;
+    const tiles = cards.map((_, index) => button('', () => {
+      if (open.length === 2 || found.has(index) || open.includes(index)) return;
+      open.push(index);
+      if (open.length === 2) {
+        const [first, second] = open;
+        if (cards[first] === cards[second]) {
+          open.forEach(card => found.add(card));
+          open = [];
+          scores[turn]++;
+          if (found.size === cards.length && leadingPlayers(scores).length === 1) api?.win?.();
+          turn = (turn + 1) % count;
+        } else {
+          timer = setTimeout(() => {
+            open = [];
+            turn = (turn + 1) % count;
+            render();
+          }, 850);
+        }
+      }
+      render();
+    }));
+    board.append(...tiles);
+    ui.root.append(create('p', 'local-help', 'Sırayla iki kart açın. Eşini bulan bir puan alır.'));
+    function render() {
+      const done = found.size === cards.length;
+      ui.status.textContent = done ? result(scores) : 'Sıra ' + names[turn] + 'da';
+      ui.scoreboard(scores, done ? -1 : turn);
+      tiles.forEach((tile, index) => {
+        const matched = found.has(index);
+        const revealed = open.includes(index);
+        tile.textContent = matched || revealed ? cards[index] : '?';
+        tile.toggleAttribute('data-open', revealed);
+        tile.toggleAttribute('data-found', matched);
+        tile.disabled = matched || revealed || open.length === 2;
+        tile.setAttribute('aria-label', (index + 1) + '. kart · ' + (matched || revealed ? cards[index] : 'kapalı'));
+      });
+    }
+    render();
+    return () => { clearTimeout(timer); ui.remove(); };
+  }
+
+  function mountNumbers(container, api, count) {
+    const ui = setup(container, count);
+    const board = grid(ui.root, 4, 'Sayı taşları');
+    const arrows = create('div', 'local-arrows');
+    const cells = Array.from({length: 16}, () => create('div', 'local-tile'));
+    const positions = Array(16).fill(0);
+    const points = Array(count).fill(0);
+    let turn = 0;
+    let over = false;
+    const keys = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
+    const controls = ['←', '↑', '↓', '→'].map((symbol, index) => button(symbol, () => move(index)));
+    controls.forEach((control, index) => control.setAttribute('aria-label', ['Sol', 'Yukarı', 'Aşağı', 'Sağ'][index]));
+    const lines = [
+      (line, step) => line * 4 + step,
+      (line, step) => step * 4 + line,
+      (line, step) => (3 - step) * 4 + line,
+      (line, step) => line * 4 + 3 - step
+    ];
+    board.append(...cells);
+    arrows.append(...controls);
+    ui.root.append(arrows, create('p', 'local-help', 'Oklarla taşları kaydırın. Birleşen taşlar puan kazandırır. Hamle kalmayınca en çok puanı alan kazanır.'));
+    function spawn() {
+      const empty = positions.map((value, index) => value ? -1 : index).filter(index => index >= 0);
+      if (empty.length) positions[empty[Math.floor(Math.random() * empty.length)]] = Math.random() < .9 ? 2 : 4;
+    }
+    function move(direction) {
+      if (over) return;
+      const before = [...positions];
+      let gain = 0;
+      for (let line = 0; line < 4; line++) {
+        const indices = Array.from({length: 4}, (_, step) => lines[direction](line, step));
+        const occupied = indices.map(index => before[index]).filter(Boolean);
+        const merged = [];
+        for (let index = 0; index < occupied.length; index++) {
+          let value = occupied[index];
+          if (value === occupied[index + 1]) {
+            value *= 2;
+            gain += value;
+            index++;
+          }
+          merged.push(value);
+        }
+        indices.forEach((index, step) => { positions[index] = merged[step] || 0; });
+      }
+      if (positions.every((value, index) => value === before[index])) return;
+      points[turn] += gain;
+      spawn();
+      over = !positions.some((value, index) => !value ||
+        (index % 4 < 3 && value === positions[index + 1]) ||
+        (index < 12 && value === positions[index + 4]));
+      if (over && leadingPlayers(points).length === 1) api?.win?.();
+      turn = (turn + 1) % count;
+      render();
+    }
+    function render() {
+      cells.forEach((cell, index) => {
+        cell.textContent = positions[index] || '';
+        cell.dataset.value = positions[index];
+      });
+      controls.forEach(control => { control.disabled = over; });
+      ui.scoreboard(points, over ? -1 : turn);
+      ui.status.textContent = over ? result(points) : 'Sıra ' + names[turn] + 'da';
+    }
+    const abort = new AbortController();
+    window.addEventListener('keydown', event => {
+      const direction = keys.indexOf(event.key);
+      if (direction < 0 || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      event.preventDefault();
+      move(direction);
+    }, {signal: abort.signal});
+    spawn();
+    spawn();
+    render();
+    return () => { abort.abort(); ui.remove(); };
+  }
+
+  function mountPong(container, api, count) {
+    const ui = setup(container, count);
+    const canvas = create('canvas', 'local-canvas');
+    const width = canvas.width = 420;
+    const height = canvas.height = 350;
+    canvas.setAttribute('aria-label', 'İki kişilik raket sahası');
+    const context = canvas.getContext('2d');
+    const colors = ['#ffba91', '#8cf1c4'];
+    const labels = ['1. oyuncu (üst)', '2. oyuncu (alt)'];
+    const paddleWidth = 82;
+    const paddleY = [21, height - 21];
+    const paddleHalfHeight = 5;
+    const radius = 6;
+    const paddles = [width / 2, width / 2];
+    const scores = [0, 0];
+    const pressed = new Set();
+    const touches = new Map();
+    const abort = new AbortController();
+    const signal = abort.signal;
+    let frame = 0;
+    let previous = 0;
+    let hold = 0;
+    let running = false;
+    let ball;
+    const start = button('Başla', () => {
+      running = true;
+      start.hidden = true;
+      ui.status.textContent = 'İlk 5 puanı alan kazanır.';
+      previous = 0;
+      frame = requestAnimationFrame(loop);
+    });
+    ui.root.append(canvas, start, create('p', 'local-help',
+      '1. oyuncu A ve D tuşlarını, 2. oyuncu ← ve → tuşlarını kullanır. Dokunmatik ekranda herkes kendi tarafında parmağını sağa sola sürükler.'));
+    ui.status.textContent = 'Başla düğmesine basın.';
+    ui.scoreboard(scores);
+    function serve(direction) {
+      ball = {x: width / 2, y: height / 2, vx: Math.random() < .5 ? -80 : 80, vy: 185 * direction};
+      hold = .6;
+    }
+    function draw() {
+      context.fillStyle = '#1b1d35';
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = '#444661';
+      for (let x = 0; x < width; x += 18) context.fillRect(x, height / 2 - 1, 10, 2);
+      paddles.forEach((x, index) => {
+        context.fillStyle = colors[index];
+        context.fillRect(x - paddleWidth / 2, paddleY[index] - paddleHalfHeight, paddleWidth, paddleHalfHeight * 2);
+      });
+      context.fillStyle = '#fff7df';
+      context.beginPath();
+      context.arc(ball.x, ball.y, radius, 0, Math.PI * 2);
+      context.fill();
+    }
+    function place(index, x) {
+      paddles[index] = Math.max(paddleWidth / 2, Math.min(width - paddleWidth / 2, x));
+    }
+    function point(index) {
+      scores[index]++;
+      ui.scoreboard(scores);
+      if (scores[index] === 5) {
+        api?.win?.();
+        running = false;
+        ui.status.textContent = names[index] + ' kazandı!';
+        return;
+      }
+      ui.status.textContent = names[index] + ' bir puan aldı.';
+      serve(index === 0 ? 1 : -1);
+    }
+    function loop(now) {
+      if (!running) return;
+      const dt = previous ? Math.min(.033, (now - previous) / 1000) : 0;
+      previous = now;
+      const movement = 285 * dt;
+      if (pressed.has('a')) place(0, paddles[0] - movement);
+      if (pressed.has('d')) place(0, paddles[0] + movement);
+      if (pressed.has('ArrowLeft')) place(1, paddles[1] - movement);
+      if (pressed.has('ArrowRight')) place(1, paddles[1] + movement);
+      if (hold > 0) {
+        hold -= dt;
+      } else {
+        const beforeY = ball.y;
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+        if (ball.x <= radius || ball.x >= width - radius) {
+          ball.x = Math.max(radius, Math.min(width - radius, ball.x));
+          ball.vx *= -1;
+        }
+        const side = ball.vy < 0 ? 0 : 1;
+        const edge = paddleY[side] + (side === 0 ? radius + paddleHalfHeight : -radius - paddleHalfHeight);
+        const crossed = side === 0 ? beforeY >= edge && ball.y <= edge : beforeY <= edge && ball.y >= edge;
+        if (crossed && Math.abs(ball.x - paddles[side]) <= paddleWidth / 2 + radius) {
+          ball.y = edge;
+          ball.vy = (side === 0 ? 1 : -1) * Math.min(355, Math.abs(ball.vy) + 13);
+          ball.vx = (ball.x - paddles[side]) * 4.5;
+        }
+        if (ball.y < -radius) point(1);
+        if (ball.y > height + radius) point(0);
+      }
+      draw();
+      if (running) frame = requestAnimationFrame(loop);
+    }
+    const key = event => event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    window.addEventListener('keydown', event => {
+      const value = key(event);
+      if (!running || !['a','d','ArrowLeft','ArrowRight'].includes(value)) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      pressed.add(value);
+    }, {signal});
+    window.addEventListener('keyup', event => pressed.delete(key(event)), {signal});
+    window.addEventListener('blur', () => pressed.clear(), {signal});
+    canvas.addEventListener('pointerdown', event => {
+      if (!running) return;
+      const bounds = canvas.getBoundingClientRect();
+      const index = event.clientY - bounds.top < bounds.height / 2 ? 0 : 1;
+      if ([...touches.values()].includes(index)) return;
+      touches.set(event.pointerId, index);
+      canvas.setPointerCapture(event.pointerId);
+      place(index, (event.clientX - bounds.left) * width / bounds.width);
+    }, {signal});
+    canvas.addEventListener('pointermove', event => {
+      if (!touches.has(event.pointerId)) return;
+      const bounds = canvas.getBoundingClientRect();
+      place(touches.get(event.pointerId), (event.clientX - bounds.left) * width / bounds.width);
+    }, {signal});
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      canvas.addEventListener(type, event => touches.delete(event.pointerId), {signal});
+    }
+    serve(1);
+    draw();
+    return () => {
+      running = false;
+      cancelAnimationFrame(frame);
+      abort.abort();
+      ui.remove();
+    };
+  }
+
+  window.LocalMultiplayer = {
+    'tic-tac-toe': {counts: [2], mount: mountXox, controls: 'Sırayla boş bir kare seçin. Üç işareti sıraya dizen kazanır.'},
+    memory: {counts: [2, 3, 4], mount: mountMemory},
+    '2048': {counts: [2, 3, 4], mount: mountNumbers},
+    pong: {counts: [2], mount: mountPong}
+  };
+})();
+
+</script>
+<script>
+const legacyGames = [...window.ExtraGames, ...window.ArcadeGames, ...window.PuzzleGames, ...window.MorePuzzles, ...window.MoreArcade];
 
 (() => {
   const byId = id => document.getElementById(id);

@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v0.3.0 — Birlikte oyna
+
+- 18 oyun, açık ve koyu tema, seçili oyunlarda aynı cihazda çok oyunculu mod.
+- Dönemin özellikleriyle yeniden oluşturuldu.
+
 ## v0.2.0 — Oyun koleksiyonu
 
 - 2048, yılan ve XOX dahil 12 oyun tek ekranda toplandı.

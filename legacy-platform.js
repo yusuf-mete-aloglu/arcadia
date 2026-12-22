@@ -1,4 +1,4 @@
-const legacyGames = [...window.ExtraGames, ...window.ArcadeGames, ...window.PuzzleGames];
+const legacyGames = [...window.ExtraGames, ...window.ArcadeGames, ...window.PuzzleGames, ...window.MorePuzzles, ...window.MoreArcade];
 
 (() => {
   const byId = id => document.getElementById(id);
