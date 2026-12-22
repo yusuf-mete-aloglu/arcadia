@@ -1,21 +1,127 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Oyun Kutusu</title><link rel="stylesheet" href="style.css"></head>
-<body><main class="legacy"><header><h1>Oyun Kutusu</h1><label>Renk <select id="themeSelect"><option value="system">Cihaza göre</option>
-<option value="light">Açık</option><option value="dark">Koyu</option></select></label></header>
-<section><h2>Oyunlar</h2><div id="games" class="legacy-grid"></div></section><section><h2>Görünümler</h2><p id="balance"></p><div id="shop"></div></section>
-</main><dialog id="game" class="legacy-dialog" aria-labelledby="gameName"><header><h2 id="gameName"></h2>
-<form method="dialog"><button>Kapat</button></form></header>
-<p id="gameHelp"></p><div id="modes"></div><div id="gameSurface"></div>
-<footer><span id="score"></span><button id="restart">Baştan başla</button></footer></dialog>
-<script src="extra-games.js"></script>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17191e">
+<title>Oyun Kutusu — Oyun Salonu</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="i-brand" viewBox="0 0 24 24"><path d="M3 4h8v8H3zM13 4h8v8h-8zM3 14h8v7H3z"/><path d="m17 14 4 3.5-4 3.5-4-3.5z"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+ <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 8.5c0 5-8.8 11-8.8 11s-8.8-6-8.8-11a4.8 4.8 0 0 1 8.8-2.7 4.8 4.8 0 0 1 8.8 2.7z"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+ <symbol id="i-shop" viewBox="0 0 24 24"><path d="M3 9h18l-2-5H5zM5 10v10h14V10M9 20v-6h6v6M3 9c0 4 4 4 4.5 0 .5 4 4 4 4.5 0 .5 4 4 4 4.5 0 .5 4 4.5 4 4.5 0"/></symbol>
+ <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 7 1.5 3.2 3.5.5-2.5 2.4.6 3.5-3.1-1.7-3.1 1.7.6-3.5L7 10.7l3.5-.5z"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol>
+ <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3c3 0 4 2 4 6"/></symbol>
+ <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M4 4h6v3a2 2 0 1 0 4 0V4h6v6h-3a2 2 0 1 0 0 4h3v6h-6v-3a2 2 0 1 0-4 0v3H4v-6h3a2 2 0 1 0 0-4H4z"/></symbol>
+ <symbol id="i-game" viewBox="0 0 24 24"><path d="M3 9c1-4 4-5 7-3h4c3-2 6-1 7 3l1 6c1 4-3 5-6 1H8c-3 4-7 3-6-1zM7 9v5m-2.5-2.5h5m6-1h.1m2 3h.1"/></symbol>
+ <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a4 4 0 0 0-7 3 4 4 0 0 0-1 7 4 4 0 0 0 4 5c2 1 4-1 4-3V5zm0 0a4 4 0 0 1 7 3 4 4 0 0 1 1 7 4 4 0 0 1-4 5c-2 1-4-1-4-3M6 9l3 2m9-2-3 2"/></symbol>
+ <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></symbol>
+ <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></symbol>
+ <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+</svg>
+<div class="app-shell">
+ <aside class="sidebar">
+  <button class="brand" id="brand" aria-label="Oyun Kutusu ana sayfa">
+   <span class="brand-mark"><svg class="icon"><use href="#i-brand"/></svg></span>
+   <span class="brand-name">Oyun Kutusu<small>OYUN SALONU</small></span>
+  </button>
+  <div class="side-section">
+   <div class="side-label">MENÜ</div>
+   <nav class="side-nav" aria-label="Ana menü">
+    <button id="allNav" class="active"><svg class="icon"><use href="#i-grid"/></svg> Oyunlar</button>
+    <button id="favNav"><svg class="icon"><use href="#i-heart"/></svg> Favoriler <span class="side-count" id="favCount">0</span></button>
+    <button id="recentNav"><svg class="icon"><use href="#i-clock"/></svg> Geçmiş</button>
+    <button id="shopNav"><svg class="icon"><use href="#i-shop"/></svg> Görünüm dükkânı</button>
+   </nav>
+  </div>
+  <div class="side-section categories-section">
+   <div class="side-label">KATEGORİLER</div>
+   <nav class="side-nav" id="sideCategories" aria-label="Oyun kategorileri"></nav>
+  </div>
+  <div class="sidebar-bottom">
+   <button class="wallet" id="wallet" aria-label="Jetonlar ve dükkân">
+    <span class="wallet-icon"><svg class="icon"><use href="#i-coin"/></svg></span>
+    <span class="wallet-copy"><small>Jetonların</small><strong id="balance">0</strong></span>
+    <svg class="icon wallet-arrow"><use href="#i-arrow"/></svg>
+   </button>
+  </div>
+ </aside>
+ <div class="workspace">
+  <header class="topbar">
+   <div class="breadcrumb"><span>Oyun salonu</span><span class="slash">/</span><strong id="crumb">Oyunlar</strong></div>
+   <div class="top-actions">
+    <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="search" placeholder="Oyun ara..." aria-label="Oyun ara"><kbd>/</kbd></label>
+    <label class="theme-control" for="themeSelect" title="Renk teması"><svg class="icon"><use href="#i-theme"/></svg><select id="themeSelect" aria-label="Renk teması"><option value="system">Cihazım</option><option value="light">Açık</option><option value="dark">Koyu</option></select></label>
+   </div>
+  </header>
+  <main>
+   <div id="libraryView">
+    <section class="hero" id="hero">
+     <div class="hero-text">
+      <div class="hero-kicker"><span></span> ÖNE ÇIKAN OYUN</div>
+      <h1>2048</h1>
+      <p>Sayıları kaydır, aynı taşları birleştir ve 2048’e ulaş.</p>
+      <button class="hero-play" id="featured"><svg class="icon"><use href="#i-play"/></svg> Oyuna başla</button>
+     </div>
+     <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid meet">
+       <defs>
+        <pattern id="hero-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#9aa8c0" stroke-opacity=".12"/></pattern>
+        <linearGradient id="board-face" x2=".8" y2="1"><stop stop-color="#606b80"/><stop offset="1" stop-color="#414b5d"/></linearGradient>
+       </defs>
+       <path d="M0 0h400v240H0z" fill="url(#hero-grid)"/>
+       <path d="M34 225 334 15M85 240 386 30" stroke="#a3b0c5" stroke-opacity=".12" fill="none"/>
+       <g transform="translate(102 20) rotate(-8 100 100)">
+        <rect x="4" y="9" width="202" height="202" rx="18" fill="#141a24" opacity=".65"/>
+        <rect y="5" width="202" height="202" rx="18" fill="#303949"/>
+        <rect width="202" height="202" rx="18" fill="url(#board-face)" stroke="#758197" stroke-width="1.5"/>
+<rect x="9" y="11" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="9" y="9" width="42" height="42" rx="7" fill="#e9e4d9"/><text x="30" y="37" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="850" fill="#47372b">2</text><rect x="56" y="11" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="56" y="9" width="42" height="42" rx="7" fill="#decbb1"/><text x="77" y="37" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="850" fill="#47372b">4</text><rect x="103" y="11" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="103" y="9" width="42" height="42" rx="7" fill="#efab78"/><text x="124" y="37" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="850" fill="#fff5e8">8</text><rect x="150" y="11" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="150" y="9" width="42" height="42" rx="7" fill="#ed8b62"/><text x="171" y="37" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">16</text><rect x="9" y="58" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="9" y="56" width="42" height="42" rx="7" fill="#decbb1"/><text x="30" y="84" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="850" fill="#47372b">4</text><rect x="56" y="58" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="56" y="56" width="42" height="42" rx="7" fill="#efab78"/><text x="77" y="84" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="850" fill="#fff5e8">8</text><rect x="103" y="58" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="103" y="56" width="42" height="42" rx="7" fill="#ed8b62"/><text x="124" y="84" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">16</text><rect x="150" y="58" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="150" y="56" width="42" height="42" rx="7" fill="#e57050"/><text x="171" y="84" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">32</text><rect x="9" y="105" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="9" y="103" width="42" height="42" rx="7" fill="#efab78"/><text x="30" y="131" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="850" fill="#fff5e8">8</text><rect x="56" y="105" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="56" y="103" width="42" height="42" rx="7" fill="#ed8b62"/><text x="77" y="131" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">16</text><rect x="103" y="105" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="103" y="103" width="42" height="42" rx="7" fill="#e57050"/><text x="124" y="131" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">32</text><rect x="150" y="105" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="150" y="103" width="42" height="42" rx="7" fill="#d75c43"/><text x="171" y="131" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">64</text><rect x="9" y="152" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="9" y="150" width="42" height="42" rx="7" fill="#ed8b62"/><text x="30" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">16</text><rect x="56" y="152" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="56" y="150" width="42" height="42" rx="7" fill="#e57050"/><text x="77" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">32</text><rect x="103" y="152" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="103" y="150" width="42" height="42" rx="7" fill="#d75c43"/><text x="124" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="850" fill="#fff5e8">64</text><rect x="150" y="152" width="42" height="42" rx="7" fill="#242d3c" opacity=".45"/><rect x="150" y="150" width="42" height="42" rx="7" fill="#394456"/>       </g>
+      </svg>
+     </div>
+    </section>
+    <section class="collection" id="collection" aria-labelledby="sectionTitle">
+     <div class="section-head">
+      <div><h2 id="sectionTitle">Oyunlar</h2><p id="count" class="count">20 oyun</p></div>
+      <label class="sort-control"><span>Sırala</span><select id="sort" aria-label="Oyunları sırala"><option value="default">Önerilen</option><option value="az">A–Z</option><option value="best">En iyi puan</option></select></label>
+     </div>
+     <div class="filters" id="filters" aria-label="Oyun türleri"></div>
+     <div class="grid" id="grid"></div>
+    </section>
+   </div>
+   <section id="shopView" class="shop-view" hidden aria-labelledby="shopTitle">
+    <div class="shop-heading"><div><h1 id="shopTitle">Görünüm dükkânı</h1><p>Jetonlarınla oyun salonunun renklerini değiştir.</p></div><div class="shop-balance"><svg class="icon"><use href="#i-coin"/></svg><span><small>Jetonların</small><strong id="shopBalance">0</strong></span></div></div>
+    <div class="shop-note"><svg class="icon"><use href="#i-coin"/></svg><span>Oyun hedeflerini tamamlayarak 12 jeton kazanırsın. 21 Kart jeton kazandırmaz.</span></div>
+    <div id="shopGrid" class="shop-grid"></div><p id="shopFeedback" class="shop-feedback" role="status"></p>
+   </section>
+  </main>
+ </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="modal" aria-labelledby="gameTitle">
+ <div class="modal-head"><h2 id="gameTitle"></h2><button class="close" id="close" aria-label="Oyunu kapat">×</button></div>
+ <div class="game-area">
+  <div class="game-bar"><span class="stat" id="gameScore">Puan: 0</span><span class="stat" id="gameBest">En iyi: 0</span><button class="mode-switch" id="chooseMode" hidden>Oyuncu sayısı</button><button class="reset" id="restart">↻ Baştan başla</button></div>
+  <p id="gameNotice" class="game-notice" role="status" aria-live="polite" hidden></p>
+  <div class="game-surface" id="surface"></div><p class="instructions" id="instructions"></p>
+ </div>
+</dialog>
+<script src="cover-art.js"></script>
 <script src="arcade-games.js"></script>
 <script src="puzzle-games.js"></script>
+<script src="extra-games.js"></script>
 <script src="more-puzzles.js"></script>
 <script src="more-arcade.js"></script>
-<script src="card-and-physics.js"></script>
-<script src="theme.js"></script>
 <script src="multiplayer.js"></script>
+<script src="card-and-physics.js"></script>
 <script src="rewards.js"></script>
-<script src="legacy-platform.js"></script>
-</body></html>
+<script src="platform.js"></script>
+</body>
+</html>

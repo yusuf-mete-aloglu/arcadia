@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v0.5.0 — Yeni arayüz
+
+- Oyunlara sol menüden, kategorilerden ve arama kutusundan ulaşılabiliyor.
+- Her oyuna ayrı kapak görseli eklendi.
+- Telefon ve masaüstü düzeni, tema seçimi ve görünüm mağazası yenilendi.
+
 ## v0.4.0 — Jetonlar ve görünümler
 
 - 21 Kart ve Top Yolu ile 20 oyun, oyun hedeflerinden kazanılan jetonlar ve görünüm mağazası.

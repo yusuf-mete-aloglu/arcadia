@@ -165,15 +165,3 @@ dialog::backdrop{background:#10131db3;backdrop-filter:blur(3px)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 .card-body{position:static}
 .card .play::after{inset:0}
-
-.legacy {max-width: 940px; margin: auto; padding: 24px;}
-.legacy header, .legacy-dialog header, .legacy-dialog footer {display:flex;align-items:center;justify-content:space-between;gap:12px}
-.legacy h1,.legacy h2,.legacy h3 {margin:0 0 12px}
-.legacy section {margin-block:24px}
-.legacy-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
-.legacy-grid article {background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
-.legacy button,.legacy-dialog header button,.legacy-dialog footer button,#modes button {background:var(--accent-soft);border-radius:8px;padding:8px 12px}
-.legacy-dialog {background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(96vw,680px);max-height:90vh;overflow:auto;padding:20px}
-.legacy-dialog::backdrop {background:#0008}
-.legacy-dialog footer, #gameSurface {margin-block:12px}
-#modes,#shop {display:flex;gap:8px;flex-wrap:wrap}
