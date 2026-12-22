@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf8ef;color:#51483e;font-family:system-ui,-apple-system,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}main{width:min(100%,440px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:clamp(58px,15vw,84px);line-height:1;margin:0;letter-spacing:-.08em;color:#65584b}.scores{display:flex;gap:7px}.score{background:#a89a8a;color:white;border-radius:8px;padding:8px 14px;text-align:center;min-width:72px;font-weight:750;font-size:22px}.score small{display:block;font-size:11px;letter-spacing:.09em;color:#f7eee1}p{line-height:1.5;margin:14px 0}.board{position:relative;background:#bbada0;border-radius:14px;padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;aspect-ratio:1;touch-action:none;user-select:none}.tile{border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:clamp(24px,8vw,43px);background:#cdc1b4;color:#65584b;line-height:1}.tile[data-v="2"]{background:#eee4da}.tile[data-v="4"]{background:#ede0c8}.tile[data-v="8"]{background:#f2b179;color:white}.tile[data-v="16"]{background:#f59563;color:white}.tile[data-v="32"]{background:#f67c5f;color:white}.tile[data-v="64"]{background:#f65e3b;color:white}.tile[data-v="128"]{background:#edcf72;color:white}.tile[data-v="256"]{background:#edcc61;color:white}.tile[data-v="512"]{background:#edc850;color:white}.tile[data-v="1024"]{background:#edc53f;color:white}.tile[data-v="2048"]{background:#edc22e;color:white}.tile.big{font-size:clamp(18px,5.5vw,30px)}.tile.fresh{animation:appear .14s ease-out}@keyframes appear{from{transform:scale(.7)}to{transform:scale(1)}}.controls{display:flex;gap:8px;margin-top:14px;align-items:center;justify-content:space-between}button{border:0;border-radius:8px;background:#776756;color:#fff;font:inherit;font-weight:650;padding:10px 14px;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid #d28d32;outline-offset:2px}.pad{display:grid;grid-template-columns:repeat(3,48px);gap:5px;justify-content:center;margin:16px auto}.pad button{padding:8px;font-size:20px}.pad .up{grid-column:2}.pad .left{grid-column:1}.hint{font-size:13px;color:#756b61;text-align:center}.overlay{position:absolute;inset:0;background:#eee4dacc;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:2;font-size:32px;font-weight:800}.overlay[hidden]{display:none}.overlay button{font-size:16px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>2048</h1><div class="scores"><div class="score"><small>PUAN</small><span id="score">0</span></div><div class="score"><small>EN İYİ</small><span id="best">0</span></div></div></header>
+<p>Aynı sayıları birleştir, <strong>2048</strong> taşına ulaş!</p>
+<div class="board" id="board" aria-label="2048 oyun tahtası"><div class="overlay" id="overlay" hidden></div></div>
+<div class="controls"><button id="undo">↶ Geri al</button><button id="reset">Yeni oyun</button></div>
+<div class="pad" aria-label="Yön tuşları"><button class="up" data-dir="up" aria-label="Yukarı">↑</button><button class="left" data-dir="left" aria-label="Sol">←</button><button data-dir="down" aria-label="Aşağı">↓</button><button data-dir="right" aria-label="Sağ">→</button></div>
+<div class="hint">Ok tuşlarını kullan, kaydır veya yön düğmelerine dokun.</div>
+</main>
+<script>
+const board=document.getElementById('board'), overlay=document.getElementById('overlay');
+let grid,score,history,won,continued,best=0;
+try{best=Number(localStorage.getItem('chat2048-best'))||0}catch{}
+function spawn(){let free=[];grid.forEach((v,i)=>{if(!v)free.push(i)});if(!free.length)return -1;let i=free[Math.floor(Math.random()*free.length)];grid[i]=Math.random()<.9?2:4;return i}
+function start(){grid=Array(16).fill(0);score=0;history=[];won=false;continued=false;spawn();spawn();render()}
+function slideLine(line){let a=line.filter(Boolean), out=[],gain=0;for(let i=0;i<a.length;i++){if(a[i]===a[i+1]){out.push(a[i]*2);gain+=a[i]*2;i++}else out.push(a[i])}while(out.length<4)out.push(0);return [out,gain]}
+function index(dir,l,p){return dir==='left'?l*4+p:dir==='right'?l*4+3-p:dir==='up'?p*4+l:(3-p)*4+l}
+function canMove(){return grid.some((v,i)=>!v||(i%4<3&&v===grid[i+1])||(i<12&&v===grid[i+4]))}
+function move(dir){if((won&&!continued)||!canMove())return;let next=grid.slice(),gain=0;for(let l=0;l<4;l++){let ids=Array.from({length:4},(_,p)=>index(dir,l,p));let [line,g]=slideLine(ids.map(i=>grid[i]));gain+=g;ids.forEach((i,p)=>next[i]=line[p])}if(next.every((v,i)=>v===grid[i]))return;history.push({grid:grid.slice(),score,won,continued});if(history.length>100)history.shift();grid=next;score+=gain;let fresh=spawn();if(grid.some(v=>v>=2048))won=true;if(score>best){best=score;try{localStorage.setItem('chat2048-best',best)}catch{}}render(fresh)}
+function render(fresh=-1){board.querySelectorAll('.tile').forEach(e=>e.remove());grid.forEach((v,i)=>{let e=document.createElement('div');e.className='tile'+(v>=1024?' big':'')+(i===fresh?' fresh':'');e.dataset.v=v;e.textContent=v||'';board.insertBefore(e,overlay)});document.getElementById('score').textContent=score;document.getElementById('best').textContent=best;document.getElementById('undo').disabled=!history.length;overlay.hidden=true;overlay.replaceChildren();if(won&&!continued||!canMove()){overlay.hidden=false;let victory=won&&!continued;let label=document.createElement('span');label.textContent=victory?'2048! Kazandın!':'Oyun bitti';overlay.append(label);let b=document.createElement('button');b.textContent=victory?'Devam et':'Tekrar oyna';b.onclick=()=>{if(victory){continued=true;render()}else start()};overlay.append(b)}}
+document.getElementById('reset').onclick=start;document.getElementById('undo').onclick=()=>{let h=history.pop();if(h){({grid,score,won,continued}=h);render()}};
+document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>move(b.dataset.dir));
+const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
+document.addEventListener('keydown',e=>{if(keys[e.key]){e.preventDefault();move(keys[e.key])}});
+let touch=null;board.addEventListener('touchstart',e=>{touch=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});board.addEventListener('touchend',e=>{if(!touch)return;let dx=e.changedTouches[0].clientX-touch[0],dy=e.changedTouches[0].clientY-touch[1];touch=null;if(Math.max(Math.abs(dx),Math.abs(dy))>24)move(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up')});board.addEventListener('touchcancel',()=>touch=null);
+start();
+</script>
+</body>
+</html>
