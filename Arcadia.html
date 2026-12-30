@@ -23,7 +23,9 @@
     if (icon) icon.textContent = theme === 'dark' ? '☾' : '☀';
   }
   apply();
-  device.addEventListener('change', () => { if (preference === 'system') apply(); });
+  const onThemeChange = () => { if (preference === 'system') apply(); };
+  if (device.addEventListener) device.addEventListener('change', onThemeChange);
+  else device.addListener(onThemeChange);
   document.addEventListener('DOMContentLoaded', () => {
     const select = document.getElementById('themeSelect');
     select.value = preference;
@@ -2903,9 +2905,14 @@ games.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
 const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const write=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
-let fav=new Set(read('oyun-kutusu-favs',[])),best=read('oyun-kutusu-best',{});
+function savedGames(key){
+ const ids=read(key,[]);
+ return Array.isArray(ids)?ids.filter(id=>games.some(game=>game.id===id)):[];
+}
+const scores=read('oyun-kutusu-best',{});
+let fav=new Set(savedGames('oyun-kutusu-favs')),best=scores&&typeof scores==='object'&&!Array.isArray(scores)?scores:{};
 let category='Tümü',mode='all',active=null,cleanup=null,opener=null,session=0;
-let recent=read('oyun-kutusu-recent',[]),playMode=1;
+let recent=savedGames('oyun-kutusu-recent'),playMode=1;
 
 function icon(name){return '<svg class="icon" aria-hidden="true"><use href="#i-'+name+'"/></svg>'}
 function cover(id){return window.GameCoverArt(id)}

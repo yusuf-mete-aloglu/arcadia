@@ -15,7 +15,9 @@
     if (icon) icon.textContent = theme === 'dark' ? '☾' : '☀';
   }
   apply();
-  device.addEventListener('change', () => { if (preference === 'system') apply(); });
+  const onThemeChange = () => { if (preference === 'system') apply(); };
+  if (device.addEventListener) device.addEventListener('change', onThemeChange);
+  else device.addListener(onThemeChange);
   document.addEventListener('DOMContentLoaded', () => {
     const select = document.getElementById('themeSelect');
     select.value = preference;
